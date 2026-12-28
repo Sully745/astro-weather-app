@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- HTTPS everywhere, except 7Timer, which only works over plain HTTP -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">7timer.info</domain>
-    </domain-config>
-</network-security-config>
