@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Astro Weather</title>
+<meta name="description" content="Astrophotography planner: best hours this week, cloud map, dark sky places, what's in the sky, object search and a camera settings calculator.">
+<meta name="theme-color" content="#070b16">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#070b16;--sf:#0f1630;--sf2:#16204a;--line:#223062;--ink:#eaf0fb;--dim:#8d9ac0;--acc:#8ad8ff;--on-acc:#071022;
+  --r4:#8ad8ff;--r3:#4b9fd8;--r2:#2c6396;--r1:#1d3a63;--r0:#121c3a;--warn:#ffb08a;--sky:#0b1330;--star:#eaf0fb;--cline:#3b5aa8;--cloud:#ffffff;--mapf:invert(1) hue-rotate(185deg) brightness(.85) contrast(.9)}
+:root[data-theme=nebula]{--bg:#0d0716;--sf:#1a1030;--sf2:#26174a;--line:#3a2566;--ink:#f1eafd;--dim:#a898c9;--acc:#e39bff;--on-acc:#1a0b2a;--r4:#e39bff;--r3:#a868d8;--r2:#6d3fa0;--r1:#3d2560;--r0:#1d1233;--sky:#140b26;--cline:#7a4fb8}
+:root[data-theme=aurora]{--bg:#04110f;--sf:#0b1f1c;--sf2:#123230;--line:#1e4a45;--ink:#e6fbf6;--dim:#86b5ac;--acc:#5ef2c2;--on-acc:#03201a;--r4:#5ef2c2;--r3:#2fb894;--r2:#1f7a66;--r1:#154a40;--r0:#0c2723;--sky:#071a17;--cline:#2b7f6e}
+:root[data-theme=ember]{--bg:#120a06;--sf:#22140c;--sf2:#321e12;--line:#4d2e1b;--ink:#fbeee4;--dim:#c49d84;--acc:#ffb36b;--on-acc:#2a1405;--r4:#ffb36b;--r3:#d9803f;--r2:#9a5428;--r1:#5c3219;--r0:#2c180d;--sky:#1a0f08;--cline:#8a5530}
+:root[data-theme=graphite]{--bg:#0e0e10;--sf:#19191c;--sf2:#232327;--line:#33333a;--ink:#f2f2f4;--dim:#9a9aa3;--acc:#ffffff;--on-acc:#111;--r4:#ffffff;--r3:#bdbdc4;--r2:#7c7c85;--r1:#46464d;--r0:#222226;--sky:#141417;--cline:#5a5a63;--mapf:grayscale(1) invert(1) brightness(.85)}
+:root[data-theme=daylight]{color-scheme:light;--bg:#f4f6fb;--sf:#ffffff;--sf2:#e7edfa;--line:#d3dbec;--ink:#0c1530;--dim:#5a6583;--acc:#1f5fd1;--on-acc:#fff;--r4:#1f5fd1;--r3:#4f86e3;--r2:#8db1ee;--r1:#c4d6f6;--r0:#eef2fa;--warn:#c4581f;--sky:#0c1530;--star:#ffffff;--cline:#4b5b8a;--cloud:#ffffff;--mapf:none}
+:root[data-red]{color-scheme:dark;--bg:#000;--sf:#140000;--sf2:#1f0303;--line:#3a0808;--ink:#ff5a4a;--dim:#a8322a;--acc:#ff3b2e;--on-acc:#000;--r4:#ff3b2e;--r3:#c22a20;--r2:#861c16;--r1:#52100c;--r0:#250605;--warn:#ff7a5a;--sky:#0a0000;--star:#ff5a4a;--cline:#6a1410;--cloud:#ff3b2e;--mapf:invert(1) grayscale(1) brightness(.5) sepia(1) hue-rotate(-50deg) saturate(6)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,Roboto,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+h2{font-size:19px;margin:26px 0 10px}
+.small{font-size:13px;color:var(--dim)}
+a{color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:500;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:8px;max-width:640px;margin:0 auto;padding:10px 12px}
+.place{flex:1;text-align:left;padding:6px 4px;min-height:44px}
+.place b{display:block;font-size:20px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place span{font-size:13px;color:var(--dim)}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--sf);flex:none}
+.ib svg{width:22px;height:22px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ib.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.upd{display:none;max-width:640px;margin:0 auto;padding:0 12px 10px}
+.upd.on{display:block}
+.upd div{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--acc);color:var(--on-acc);font-weight:600}
+.upd div span{flex:1}.upd button{background:var(--on-acc);color:var(--acc);border-radius:10px;padding:8px 12px;font-weight:700}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:600;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.bottom div{display:flex;max-width:640px;margin:0 auto}
+nav.bottom button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;font-size:11px;color:var(--dim);min-height:56px}
+nav.bottom svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.bottom button[aria-selected=true]{color:var(--acc);font-weight:700}
+</style>
+<header class="top">
+  <div class="bar">
+    <button class="place" id="placeBtn" aria-label="Change location"><b id="placeName">Astro Weather</b><span id="status">Loading…</span></button>
+    <button class="ib" id="refreshBtn" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
+    <button class="ib" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+  </div>
+  <div class="upd" id="updBar"><div><span id="updText">Update available</span><button id="updBtn">Install</button></div></div>
+</header>
+
+<style>
+.hero{margin-top:16px;border-radius:20px;padding:18px 18px 16px;background:linear-gradient(160deg,var(--sf2),var(--sf));border:1px solid var(--line)}
+.hero .k{font-size:13px;font-weight:700;color:var(--acc);letter-spacing:.02em}
+.hero .w{font-size:clamp(26px,7.5vw,38px);font-weight:800;line-height:1.08;margin:6px 0 8px}
+.hero .d{color:var(--dim);font-size:15px}
+.chip{display:inline-block;margin:10px 6px 0 0;padding:4px 10px;border-radius:99px;background:var(--bg);font-size:13px;font-weight:600}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;background:var(--sf2);font-weight:600;border:1px solid var(--line)}
+.btn.p{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.grid{display:grid;grid-template-columns:62px repeat(16,minmax(0,1fr));gap:2px;align-items:stretch}
+.grid .hl{font-size:11px;color:var(--dim);white-space:nowrap}
+.grid .rl{font-size:13px;font-weight:700;line-height:1.1;padding:4px 0}
+.grid .rl span{display:block;font-size:11px;font-weight:400;color:var(--dim)}
+.c{border-radius:4px;min-height:38px;position:relative;padding:0}
+.c.day::after{content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:var(--line)}
+.c.past{background:var(--sf);opacity:.45}.c.nd{border:1px dashed var(--line)}
+.s4{background:var(--r4)}.s3{background:var(--r3)}.s2{background:var(--r2)}.s1{background:var(--r1)}.s0{background:var(--r0)}
+.c i{position:absolute;bottom:1px;left:0;right:0;font-style:normal;font-size:10px;font-weight:700;text-align:center;color:var(--ink)}
+.c.now{box-shadow:inset 0 0 0 2px var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;color:var(--dim)}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend b{width:16px;height:16px;border-radius:4px;display:inline-block;border:1px solid var(--line)}
+.list{display:grid;gap:8px}
+.win{display:grid;grid-template-columns:28px 1fr auto;gap:2px 10px;align-items:center;padding:12px 14px;border-radius:14px;background:var(--sf);border:1px solid var(--line);text-align:left;width:100%}
+.win .n{font-size:20px;font-weight:800;color:var(--dim);grid-row:span 3}
+.win .t{font-weight:700}.win .r{font-weight:800;color:var(--acc)}
+.win .m{grid-column:2/4;font-size:13px;color:var(--dim)}
+.win .a{grid-column:2/4;display:flex;gap:8px;margin-top:6px}
+.moonline{margin-top:22px;padding:14px;border-radius:14px;background:var(--sf);display:flex;gap:14px;align-items:center}
+.moonline:empty{display:none}.moonline svg{flex:none}
+</style>
+<main class="wrap">
+<section id="week">
+  <div class="hero" id="hero"><div class="k">LOADING</div><div class="w">Getting the forecast…</div></div>
+  <h2>Week at a glance</h2>
+  <div class="small" style="margin:-6px 0 10px">One square per hour, 16:00–08:00. Brighter = better. Tap a square for details.</div>
+  <div class="grid" id="grid"></div>
+  <div class="legend" id="legend"></div>
+  <h2 id="listTitle">Best windows</h2>
+  <div class="list" id="list"></div>
+  <div class="moonline" id="moonline"></div>
+</section>
+
+<style>
+.verdict{margin-top:16px;border-radius:20px;padding:18px;background:linear-gradient(160deg,var(--sf2),var(--sf));border:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.verdict .v{font-size:40px;font-weight:800;line-height:1}
+.verdict .x{text-align:right;font-size:14px;color:var(--dim);flex:1 1 180px}.verdict .x b{color:var(--ink);font-size:16px}
+.bars{display:flex;align-items:flex-end;height:150px;gap:1px;border-bottom:1px solid var(--line)}
+.bars div{flex:1;background:var(--r2);border-radius:2px 2px 0 0}
+.strip{display:flex;height:16px;margin-top:3px;border-radius:3px;overflow:hidden;background:var(--sf)}
+.strip div{flex:1}
+.srow{display:grid;grid-template-columns:44px 1fr;gap:6px;align-items:center;font-size:11px;color:var(--dim)}
+.axis{position:relative;height:18px;margin-left:50px;font-size:11px;color:var(--dim)}
+.axis span{position:absolute;transform:translateX(-50%)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin-top:10px}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:14px}
+.card h3{margin:0 0 8px;font-size:16px}
+.dots{display:inline-flex;gap:3px}.dots b{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--dim)}.dots b.f{background:var(--acc);border-color:var(--acc)}
+.srt{display:grid;grid-template-columns:52px 1fr 1fr;gap:6px;font-size:14px;align-items:center;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:10px}
+.tile{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.tile span{display:block;font-size:12px;color:var(--dim)}.tile b{font-size:22px}
+.tile.warn{border-color:var(--warn)}.tile.warn span{color:var(--warn);font-weight:700}
+</style>
+<section id="tonight" hidden>
+  <div class="verdict" id="verdict"></div>
+  <h2>Cloud cover <span class="small">· 15-min steps, next 16 h</span></h2>
+  <div id="chart"></div>
+  <div class="cards"><div class="card" id="moonCard"></div><div class="card" id="skyCard"></div></div>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<style>
+.search{display:flex;gap:8px;margin-top:16px}
+.search input,.field input,.field select{width:100%;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--sf);color:var(--ink)}
+.timechips{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px}
+.timechips button{min-height:38px;padding:0 12px;border-radius:10px;background:var(--sf);border:1px solid var(--line);font-size:14px}
+.timechips button.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:700}
+.timechips input{min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--sf);color:var(--ink);padding:0 8px;font-size:14px}
+.skychart{display:block;max-width:420px;margin:10px auto 0}
+.obj{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 12px;border-radius:14px;background:var(--sf);border:1px solid var(--line)}
+.obj .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--sf2);font-weight:800;color:var(--acc);flex:none;font-size:15px}
+.obj b{display:block}.obj .small{display:block}.obj .go{margin-left:auto;color:var(--dim)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--acc);color:var(--on-acc);margin-left:6px;vertical-align:2px}
+.concard{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:12px;width:100%;text-align:left}
+.concard svg{border-radius:12px}
+.results{display:grid;gap:6px;margin-top:8px}
+</style>
+<section id="sky" hidden>
+  <form class="search" id="skySearch"><input id="skyQ" placeholder="Find a planet, star, constellation, M31…" autocomplete="off" aria-label="Search the sky"><button class="btn p" type="submit">Find</button></form>
+  <div class="results" id="skyResults"></div>
+  <h2>What's up</h2>
+  <div class="timechips" id="timeChips"></div>
+  <div class="small" id="skyWhen"></div>
+  <div id="skyChart"></div>
+  <div class="small" style="text-align:center">Hold the phone above your head with the top pointing north. Planets are labelled.</div>
+  <div id="skyLists"></div>
+</section>
+
+<style>
+.mapwrap{position:relative;margin:14px -16px 0;height:min(62vh,560px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#map{position:absolute;inset:0;background:var(--bg)}
+.basemap{filter:var(--mapf)}
+.leaflet-container{font:13px system-ui,Roboto,sans-serif}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--sf);color:var(--ink)}
+.leaflet-control-attribution{font-size:10px}
+.site-ico{display:grid;place-items:center;font-size:18px;color:#ffd75e;text-shadow:0 0 3px #000,0 0 6px #000}
+.you-ico{border-radius:50%;background:var(--acc);border:3px solid #fff;box-shadow:0 0 0 2px #0008}
+.spot-ico{display:grid;place-items:center;border-radius:50%;background:#000;color:#fff;font-weight:800;border:2px solid var(--acc);font-size:13px}
+.maptools{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tog{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:12px;background:var(--sf);border:1px solid var(--line);font-size:14px}
+.tog input{width:18px;height:18px;accent-color:var(--acc)}
+.slider{margin-top:12px}.slider input{width:100%;accent-color:var(--acc)}
+.slider .lab{display:flex;justify-content:space-between;font-size:14px}
+</style>
+<section id="mapTab" hidden>
+  <div class="mapwrap"><div id="map" aria-label="Map"></div></div>
+  <div class="maptools">
+    <label class="tog"><input type="checkbox" id="tgClouds" checked> Cloud forecast</label>
+    <label class="tog"><input type="checkbox" id="tgLights"> Light pollution</label>
+    <label class="tog"><input type="checkbox" id="tgSites" checked> Dark sky places ★</label>
+  </div>
+  <div class="slider" id="cloudSlider">
+    <div class="lab"><b id="cloudWhen">Cloud: now</b><span class="small" id="cloudInfo"></span></div>
+    <input type="range" id="cloudHour" min="0" max="47" value="0" aria-label="Forecast hour">
+    <div class="small">White = cloud. Dashed line = edge of the clear areas. Drag to see the next 48 hours; tap ↻ on the map to load clouds for where you're looking.</div>
+    <button class="btn sm" id="cloudLoad" style="margin-top:8px">↻ Load clouds for this area</button>
+  </div>
+  <h2>Find darker skies</h2>
+  <div class="small">Uses NASA satellite night-lights data to estimate sky glow around you and suggests darker spots on land. ★ marks official Dark Sky Places.</div>
+  <div class="maptools">
+    <select id="darkRadius" class="tog" aria-label="Search radius"><option value="25">Within 25 km</option><option value="50" selected>Within 50 km</option><option value="100">Within 100 km</option></select>
+    <button class="btn p" id="darkBtn">Find darker spots</button>
+  </div>
+  <div id="darkOut" class="list" style="margin-top:10px"></div>
+</section>
+
+<style>
+.form{display:grid;gap:12px;margin-top:16px}
+.field label{display:block;font-size:13px;color:var(--dim);margin-bottom:4px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.camopts{background:var(--sf);border:1px solid var(--line);border-radius:12px;margin-top:4px;overflow:hidden}
+.camopts button{display:block;width:100%;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+.switches{display:flex;gap:8px;flex-wrap:wrap}
+.res{margin-top:18px;background:var(--sf);border:1px solid var(--line);border-radius:18px;padding:16px}
+.res h3{margin:0 0 10px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}.kv span{color:var(--dim)}
+.res .big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.res .big div{background:var(--sf2);border-radius:12px;padding:10px;text-align:center}.res .big span{display:block;font-size:12px;color:var(--dim)}.res .big b{font-size:20px}
+.warnbox{border-left:4px solid var(--warn);padding:8px 12px;background:var(--bg);border-radius:8px;margin:8px 0;font-size:14px}
+.res ul{padding-left:20px;margin:8px 0}.res li{margin:4px 0;font-size:14px}
+</style>
+<section id="camera" hidden>
+  <div class="form">
+    <div class="field"><label for="camQ">Camera</label><input id="camQ" placeholder="Type your model, e.g. 2000D, D5600, A7 III" autocomplete="off"><div id="camOpts" class="camopts" hidden></div><div class="small" id="camInfo"></div></div>
+    <div class="row2">
+      <div class="field"><label for="camF">Lens focal length (mm)</label><input id="camF" type="number" inputmode="decimal" min="4" max="2000" value="18"></div>
+      <div class="field"><label for="camN">Widest aperture (f/)</label><select id="camN"></select></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="camT">Exposure you want (s, optional)</label><input id="camT" type="number" inputmode="decimal" min="0" step="any" placeholder="Leave blank to suggest"></div>
+      <div class="field"><label for="camTarget">Shooting</label><select id="camTarget"></select></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label for="camSky">Sky where you'll be</label><select id="camSky"></select></div>
+      <div class="field"><label for="camWhen">When</label><select id="camWhen"></select></div>
+    </div>
+    <div class="switches">
+      <label class="tog"><input type="checkbox" id="camTripod" checked> Tripod</label>
+      <label class="tog"><input type="checkbox" id="camTracker"> Star tracker</label>
+      <label class="tog"><input type="checkbox" id="camIS"> Lens/body stabilisation</label>
+    </div>
+  </div>
+  <div class="res" id="camOut"></div>
+</section>
+<p class="small" style="margin-top:30px">Forecasts: Open-Meteo. Seeing and transparency: 7Timer. Night lights: NASA. Map: © OpenStreetMap contributors. Star data: d3-celestial. Sun, moon and planets worked out on your phone.</p>
+</main>
+
+<nav class="bottom" aria-label="Screens"><div>
+  <button data-tab="week" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Week</button>
+  <button data-tab="tonight"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>Tonight</button>
+  <button data-tab="sky"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.3 5.8.5-4.4 3.8 1.3 5.6L12 15.3 7.1 18.2l1.3-5.6L4 8.8l5.8-.5z"/></svg>Sky</button>
+  <button data-tab="mapTab"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Map</button>
+  <button data-tab="camera"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Camera</button>
+</div></nav>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:900;background:rgb(0 0 0 / .55);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.panel{width:100%;max-width:640px;max-height:90vh;overflow:auto;background:var(--sf);border-radius:20px 20px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.panel h3{margin:0 0 6px;font-size:19px}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap}
+.row input{flex:1;font-size:16px;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.opt{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:8px 12px;border-radius:12px;background:var(--bg);margin:6px 0;text-align:left;border:1px solid var(--line)}
+.opt.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{min-height:40px;padding:0 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.seg button.on{background:var(--acc);color:var(--on-acc);font-weight:700;border-color:var(--acc)}
+.swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.swatch{border-radius:12px;padding:10px;text-align:left;border:2px solid transparent;min-height:64px}
+.swatch.on{border-color:var(--acc)}
+.swatch i{display:flex;gap:3px;margin-top:6px}.swatch i b{width:14px;height:14px;border-radius:4px}
+.nightbars{display:grid;gap:4px;margin-top:8px}
+.nb{display:grid;grid-template-columns:70px 1fr 88px;gap:8px;align-items:center;font-size:13px}
+.nb .bar{height:12px;border-radius:6px;background:var(--r0);overflow:hidden}.nb .bar i{display:block;height:100%;background:var(--acc)}
+</style>
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+
+<script src="lib/leaflet.js"></script>
+<script src="engine.js"></script>
+<script src="skydata.js"></script>
+<script src="sky.js"></script>
+<script src="camera.js"></script>
+<script src="darksites.js"></script>
+<script src="mapview.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

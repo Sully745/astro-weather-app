@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The app is the web app in ../../web, bundled into the APK
+tasks.register('copyWeb', Copy) {
+    from '../../web'
+    into 'src/main/assets/www'
+}
+preBuild.dependsOn copyWeb
+
+def buildNumber = (System.getenv('VERSION_CODE') ?: '1').toInteger()
+
+android {
+    namespace 'uk.astroweather.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'uk.astroweather.app'
+        minSdk 24
+        targetSdk 34
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
+    }
+
+    signingConfigs {
+        release {
+            // Personal signing key kept in the repo so every build can update
+            // the installed app. Not secret; fine for an app only you install.
+            storeFile file('astroweather.jks')
+            storePassword 'astroweather'
+            keyAlias 'astroweather'
+            keyPassword 'astroweather'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    // warnings shouldn't stop the automatic build
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
